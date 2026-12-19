@@ -76,7 +76,7 @@ class GeminiTtsClient(
                                     put(
                                         "prebuiltVoiceConfig",
                                         buildJsonObject {
-                                            put("voiceName", voiceName.ifBlank { "Kore" })
+                                            put("voiceName", resolveGeminiVoice(voiceName))
                                         }
                                     )
                                 }
@@ -133,5 +133,14 @@ class GeminiTtsClient(
             out.write(header.array())
             out.write(pcmData)
         }
+    }
+
+    companion object {
+        fun resolveGeminiVoice(voiceHint: String): String =
+            when (voiceHint.trim().lowercase()) {
+                "id-id-gadisneural" -> "Kore"
+                "id-id-ardineural" -> "Puck"
+                else -> voiceHint.trim().ifBlank { "Kore" }
+            }
     }
 }

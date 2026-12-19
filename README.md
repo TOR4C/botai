@@ -7,7 +7,7 @@ Aplikasi Android (Kotlin, Jetpack Compose, Material 3) untuk percakapan dua arah
 1. **Input Layer (`input/`):** Implementasi `MessageSource` — `ManualTextMessageSource`, `SttMessageSource` (`SpeechRecognizer` `id-ID`), dan `SimulatorMessageSource` (Join / Tap-Tap / Gift Kecil & Besar). Siap menerima `TikTokLiveMessageSource` pada V2 tanpa mengubah inti aplikasi.
 2. **Orchestrator (`brain/Orchestrator.kt`):** Antrean prioritas (`PriorityQueue`), cooldown, auto-routing mention persona, cek cache audio lokal (0 kuota API), dan *shared memory* 8 giliran terakhir.
 3. **Brain Engine (`brain/`):** `LlmRouter` dengan rantai fallback otomatis (`Cerebras -> Gemini -> OpenRouter :free -> Groq`, timeout 5.5 detik) dan `JsonSanitizer` tahan error.
-4. **Voice Engine (`voice/`):** L1 Local Audio Cache -> L2 Gemini TTS beremosi -> L3 Android `TextToSpeech` fallback (pitch & speed per persona). Seluruh audio diputar lewat **Media3 ExoPlayer** + `LipSyncAudioProcessor` (`BaseAudioProcessor` untuk RMS + viseme 3-pita tanpa izin `RECORD_AUDIO`).
+4. **Voice Engine (`voice/`):** L1 Local Audio Cache -> L2 Edge-TTS neural gratis Indonesia -> L3 Gemini TTS beremosi / Android `TextToSpeech` fallback (pitch & speed per persona). Seluruh audio diputar lewat **Media3 ExoPlayer** + `LipSyncAudioProcessor` (`BaseAudioProcessor` untuk RMS + viseme 3-pita tanpa izin `RECORD_AUDIO`).
 5. **Avatar & Stage UI (`avatar/`, `assets/vrm_stage/`, `ui/`):** Kontrak `AvatarController` (`VrmWebViewController` via `WebViewAssetLoader` + `RiveAvatarController` adapter). Dilengkapi interpolasi 6 emosi, kedipan acak, napas halus, micro head-sway, gestur, FPS limiter (30/60), serta mode Clean Stage Chroma Key.
 
 ## Build APK Release via GitHub Actions

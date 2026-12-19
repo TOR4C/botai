@@ -52,7 +52,7 @@ class PersonaViewModel(
             displayName = "Karakter Baru",
             roleLabel = "Host",
             systemPrompt = "Kamu karakter AI ramah yang bicara santai dalam bahasa Indonesia. Maksimal 2 kalimat utuh tanpa singkatan chat dan tanpa emoji.",
-            ttsVoiceId = "Kore",
+            ttsVoiceId = "id-ID-GadisNeural",
             defaultSpeechStyle = "santai dan natural",
             fallbackPitch = 1.0f,
             fallbackSpeed = 1.0f,

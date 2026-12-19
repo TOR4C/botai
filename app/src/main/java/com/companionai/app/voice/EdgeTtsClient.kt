@@ -129,14 +129,7 @@ class EdgeTtsClient(
         outFile
     }
 
-    private fun resolveEdgeVoice(voiceHint: String): String {
-        val lower = voiceHint.trim().lowercase()
-        return when {
-            lower.startsWith("id-id-") -> voiceHint.trim()
-            lower in listOf("puck", "charon", "fenrir", "orus", "ardi") -> "id-ID-ArdiNeural"
-            else -> "id-ID-GadisNeural"
-        }
-    }
+    private fun resolveEdgeVoice(voiceHint: String): String = Companion.resolveEdgeVoice(voiceHint)
 
     private fun escapeXml(input: String): String =
         input
@@ -145,4 +138,15 @@ class EdgeTtsClient(
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
             .replace("'", "&apos;")
+
+    companion object {
+        fun resolveEdgeVoice(voiceHint: String): String {
+            val lower = voiceHint.trim().lowercase()
+            return when {
+                lower.startsWith("id-id-") -> voiceHint.trim()
+                lower in listOf("puck", "charon", "fenrir", "orus", "ardi") -> "id-ID-ArdiNeural"
+                else -> "id-ID-GadisNeural"
+            }
+        }
+    }
 }

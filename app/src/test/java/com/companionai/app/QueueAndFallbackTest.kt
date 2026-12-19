@@ -5,6 +5,8 @@ import com.companionai.app.core.model.GestureType
 import com.companionai.app.core.model.IncomingMessage
 import com.companionai.app.core.model.LlmProviderType
 import com.companionai.app.core.model.MessageType
+import com.companionai.app.voice.EdgeTtsClient
+import com.companionai.app.voice.GeminiTtsClient
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.PriorityQueue
@@ -78,5 +80,37 @@ class QueueAndFallbackTest {
             ),
             initial
         )
+    }
+
+    @Test
+    fun edgeTtsMapsPersonaHintsToIndonesianNeuralVoices() {
+        assertEquals(
+            "id-ID-GadisNeural",
+            EdgeTtsClient.resolveEdgeVoice("Kore")
+        )
+        assertEquals(
+            "id-ID-ArdiNeural",
+            EdgeTtsClient.resolveEdgeVoice("Puck")
+        )
+        assertEquals(
+            "id-ID-ArdiNeural",
+            EdgeTtsClient.resolveEdgeVoice("Ardi")
+        )
+        assertEquals(
+            "id-ID-GadisNeural",
+            EdgeTtsClient.resolveEdgeVoice("id-ID-GadisNeural")
+        )
+        assertEquals(
+            "id-ID-ArdiNeural",
+            EdgeTtsClient.resolveEdgeVoice("id-ID-ArdiNeural")
+        )
+    }
+
+    @Test
+    fun edgeVoiceIdsMapToSupportedGeminiVoices() {
+        assertEquals("Kore", GeminiTtsClient.resolveGeminiVoice("id-ID-GadisNeural"))
+        assertEquals("Puck", GeminiTtsClient.resolveGeminiVoice("id-ID-ArdiNeural"))
+        assertEquals("Aoede", GeminiTtsClient.resolveGeminiVoice("Aoede"))
+        assertEquals("Kore", GeminiTtsClient.resolveGeminiVoice(""))
     }
 }

@@ -96,23 +96,43 @@ class HybridVoiceEngine(
                 }
             }
 
+            TtsMode.EDGE_FREE -> {
+                synthesizeFreeEdge(text, persona)
+            }
+
             TtsMode.FALLBACK_ONLY -> {
-                synthesizeFallback(text, persona)
+                androidTtsFallback.synthesizeToFile(
+                    text,
+                    persona.fallbackPitch,
+                    persona.fallbackSpeed
+                ).getOrThrow()
             }
 
             TtsMode.HYBRID_AUTO -> {
-                val geminiAttempt = if (geminiApiKey.isNotBlank()) {
+                val edgeAttempt = runCatching {
+                    synthesizeFreeEdge(text, persona)
+                }
+                if (edgeAttempt.isSuccess) {
+                    edgeAttempt.getOrThrow()
+                } else if (geminiApiKey.isNotBlank()) {
                     runCatching {
                         withTimeout(7500L) {
                             geminiTtsClient.synthesizeToWav(geminiApiKey, text, style, persona.ttsVoiceId)
                                 .getOrThrow()
                         }
+                    }.getOrElse {
+                        androidTtsFallback.synthesizeToFile(
+                            text,
+                            persona.fallbackPitch,
+                            persona.fallbackSpeed
+                        ).getOrThrow()
                     }
                 } else {
-                    Result.failure(IllegalStateException("Gemini key kosong"))
-                }
-                geminiAttempt.getOrElse {
-                    synthesizeFallback(text, persona)
+                    androidTtsFallback.synthesizeToFile(
+                        text,
+                        persona.fallbackPitch,
+                        persona.fallbackSpeed
+                    ).getOrThrow()
                 }
             }
         }
@@ -126,23 +146,14 @@ class HybridVoiceEngine(
         }
     }
 
-    private suspend fun synthesizeFallback(text: String, persona: PersonaEntity): File {
-        val edgeAttempt = edgeTtsClient?.let { edge ->
-            runCatching {
-                edge.synthesizeToMp3(
-                    text = text,
-                    voiceId = persona.ttsVoiceId,
-                    pitch = persona.fallbackPitch,
-                    speechRate = persona.fallbackSpeed
-                ).getOrThrow()
-            }
-        }
-        if (edgeAttempt != null && edgeAttempt.isSuccess) {
-            return edgeAttempt.getOrThrow()
-        }
-        return androidTtsFallback.synthesizeToFile(text, persona.fallbackPitch, persona.fallbackSpeed)
-            .getOrThrow()
-    }
+    private suspend fun synthesizeFreeEdge(text: String, persona: PersonaEntity): File =
+        edgeTtsClient?.synthesizeToMp3(
+            text = text,
+            voiceId = persona.ttsVoiceId,
+            pitch = persona.fallbackPitch,
+            speechRate = persona.fallbackSpeed
+        )?.getOrThrow()
+            ?: throw IllegalStateException("Edge-TTS tidak tersedia")
 
     override suspend fun playLocalCache(filePath: String): Result<Unit> = runCatching {
         val uri = if (filePath.startsWith("content://") || filePath.startsWith("file://")) {

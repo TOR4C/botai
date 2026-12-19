@@ -83,8 +83,9 @@ enum class AvatarLifecycleState(val label: String) {
 
 enum class TtsMode(val label: String) {
     HYBRID_AUTO("Hybrid Otomatis"),
+    EDGE_FREE("Edge Gratis"),
     GEMINI_ONLY("Gemini Saja"),
-    FALLBACK_ONLY("Cadangan Saja")
+    FALLBACK_ONLY("Android Saja")
 }
 
 enum class LlmProviderType(val displayName: String) {

@@ -413,7 +413,7 @@ private fun PersonaEditorView(
         OutlinedTextField(
             value = ttsVoiceId,
             onValueChange = { ttsVoiceId = it },
-            label = { Text("Gemini TTS Voice ID (mis. Kore, Puck, Aoede)") },
+            label = { Text("Voice ID (mis. id-ID-GadisNeural atau id-ID-ArdiNeural)") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(10.dp),
