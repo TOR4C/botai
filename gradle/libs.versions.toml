@@ -15,7 +15,7 @@ ktor = "2.3.12"
 media3 = "1.5.0"
 webkit = "1.12.1"
 koin = "4.0.0"
-rive = "9.11.4"
+rive = "9.11.3"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
