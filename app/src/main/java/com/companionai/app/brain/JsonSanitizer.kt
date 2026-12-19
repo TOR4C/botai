@@ -11,7 +11,7 @@ object JsonSanitizer {
     }
 
     fun parseOrFallback(raw: String, fallbackPersonaId: String): LlmResponse {
-        val trimmed = raw.trim()
+        val trimmed = stripThinkingBlocks(raw.trim())
         if (trimmed.isEmpty()) {
             return LlmResponse(
                 personaId = fallbackPersonaId,
@@ -97,9 +97,14 @@ object JsonSanitizer {
     }
 
     private fun cleanSpeechText(input: String): String {
-        return input
+        return stripThinkingBlocks(input)
             .replace(Regex("[*_`~#]"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
+
+    private fun stripThinkingBlocks(text: String): String =
+        text
+            .replace(Regex("<think\\b[^>]*>[\\s\\S]*?</think>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("</?think\\b[^>]*>", RegexOption.IGNORE_CASE), "")
 }

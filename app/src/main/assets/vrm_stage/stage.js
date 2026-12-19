@@ -71,6 +71,21 @@
     return a + (b - a) * Math.min(1, Math.max(0, t));
   }
 
+  function drawRoundedRect(x, y, width, height, radius) {
+    const r = Math.min(Math.max(0, radius), Math.abs(width) / 2, Math.abs(height) / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
   function applyEmotionTargets(emotion, intensity) {
     const k = Math.max(0, Math.min(1, intensity));
     state.emotion = emotion;
@@ -223,7 +238,7 @@
       ctx.rotate(-0.45 + Math.sin(state.time * 16) * 0.35 * waveAmount);
       ctx.fillStyle = "#F5D7C4";
       ctx.beginPath();
-      ctx.roundRect(-baseUnit * 0.10, -baseUnit * 0.36, baseUnit * 0.20, baseUnit * 0.38, baseUnit * 0.09);
+      drawRoundedRect(-baseUnit * 0.10, -baseUnit * 0.36, baseUnit * 0.20, baseUnit * 0.38, baseUnit * 0.09);
       ctx.fill();
       ctx.restore();
     }
@@ -231,7 +246,7 @@
     // Neck
     ctx.fillStyle = "#E8C3AE";
     ctx.beginPath();
-    ctx.roundRect(-baseUnit * 0.12, -baseUnit * 0.24, baseUnit * 0.24, baseUnit * 0.28, baseUnit * 0.08);
+    drawRoundedRect(-baseUnit * 0.12, -baseUnit * 0.24, baseUnit * 0.24, baseUnit * 0.28, baseUnit * 0.08);
     ctx.fill();
     ctx.restore();
 
@@ -425,11 +440,11 @@
     ctx.strokeStyle = state.accentColor;
     ctx.lineWidth = Math.max(2, baseUnit * 0.02);
     ctx.beginPath();
-    ctx.roundRect(-baseUnit * 0.68, -baseUnit * 0.08, baseUnit * 0.12, baseUnit * 0.28, baseUnit * 0.06);
+    drawRoundedRect(-baseUnit * 0.68, -baseUnit * 0.08, baseUnit * 0.12, baseUnit * 0.28, baseUnit * 0.06);
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.roundRect(baseUnit * 0.56, -baseUnit * 0.08, baseUnit * 0.12, baseUnit * 0.28, baseUnit * 0.06);
+    drawRoundedRect(baseUnit * 0.56, -baseUnit * 0.08, baseUnit * 0.12, baseUnit * 0.28, baseUnit * 0.06);
     ctx.fill();
     ctx.stroke();
 
