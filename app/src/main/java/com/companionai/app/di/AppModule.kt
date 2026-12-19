@@ -90,7 +90,7 @@ val appModule = module {
         )
     }
 
-    single { LlmRouter(get(), get(), get()) }
+    single { LlmRouter(get(), get<SecureKeyStore>(), get<CompanionRepository>()) }
 
     single { LipSyncAudioProcessor() }
     single { GeminiTtsClient(androidContext(), get()) }

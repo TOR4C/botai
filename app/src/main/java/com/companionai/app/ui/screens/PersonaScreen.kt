@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.companionai.app.data.local.AudioCacheEntity
 import com.companionai.app.data.local.PersonaEntity
+import kotlinx.coroutines.launch
 import com.companionai.app.ui.theme.AccentAmber
 import com.companionai.app.ui.theme.AccentCrimson
 import com.companionai.app.ui.theme.AccentCyan
