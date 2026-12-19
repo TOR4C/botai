@@ -10,28 +10,41 @@ import com.companionai.app.data.security.SecureKeyStore
 import kotlinx.coroutines.withTimeout
 
 class LlmRouter(
-    private val clients: List<LlmClient>,
-    private val keyStore: SecureKeyStore,
-    private val repository: CompanionRepository
+    clients: List<LlmClient>,
+    private val apiKeyLookup: (LlmProviderType) -> String,
+    private val diagnosticLogger: (source: String, message: String, isError: Boolean) -> Unit,
+    private val timeoutMs: Long = 5500L
 ) {
+    constructor(
+        clients: List<LlmClient>,
+        keyStore: SecureKeyStore,
+        repository: CompanionRepository
+    ) : this(
+        clients = clients,
+        apiKeyLookup = { provider -> keyStore.getApiKey(provider) },
+        diagnosticLogger = { src, msg, isErr -> repository.logDiagnostic(src, msg, isErr) },
+        timeoutMs = 5500L
+    )
+
     private val clientMap = clients.associateBy { it.provider }
 
     suspend fun route(
         persona: PersonaEntity,
         providerOrder: List<LlmProviderType>,
         conversationContext: String,
-        userMessage: String
+        userMessage: String,
+        otherPersonas: List<PersonaEntity> = emptyList()
     ): RouterOutcome {
-        val systemPrompt = buildPersonaSystemPrompt(persona)
+        val systemPrompt = PersonaPromptBuilder.buildSystemPrompt(persona, otherPersonas)
         val errors = mutableListOf<String>()
 
         for ((index, provider) in providerOrder.withIndex()) {
-            val apiKey = keyStore.getApiKey(provider)
+            val apiKey = apiKeyLookup(provider)
             if (apiKey.isBlank()) continue
             val client = clientMap[provider] ?: continue
 
             val attempt = runCatching {
-                withTimeout(5500L) {
+                withTimeout(timeoutMs) {
                     client.generate(
                         apiKey = apiKey,
                         systemPrompt = systemPrompt,
@@ -45,11 +58,7 @@ class LlmRouter(
                 val rawText = attempt.getOrThrow()
                 val parsed = JsonSanitizer.parseOrFallback(rawText, persona.id)
                 if (index > 0) {
-                    repository.logDiagnostic(
-                        source = "LlmRouter",
-                        message = "Fallback aktif ke ${provider.displayName}",
-                        isError = false
-                    )
+                    diagnosticLogger("LlmRouter", "Fallback aktif ke ${provider.displayName}", false)
                 }
                 return RouterOutcome(
                     response = parsed,
@@ -59,11 +68,7 @@ class LlmRouter(
             } else {
                 val errMsg = attempt.exceptionOrNull()?.message ?: "unknown error"
                 errors.add("${provider.displayName}: $errMsg")
-                repository.logDiagnostic(
-                    source = provider.displayName,
-                    message = errMsg.take(120),
-                    isError = true
-                )
+                diagnosticLogger(provider.displayName, errMsg.take(120), true)
             }
         }
 
@@ -90,23 +95,10 @@ class LlmRouter(
     suspend fun testProvider(provider: LlmProviderType, apiKey: String): Result<String> {
         val client = clientMap[provider] ?: return Result.failure(IllegalStateException("Client tidak tersedia"))
         return runCatching {
-            withTimeout(7000L) {
+            withTimeout(12000L) {
                 client.testConnection(apiKey).getOrThrow()
             }
         }
     }
 
-    private fun buildPersonaSystemPrompt(persona: PersonaEntity): String = buildString {
-        appendLine(persona.systemPrompt)
-        appendLine("Aturan keras:")
-        appendLine("- Maksimal ${persona.maxSentences} kalimat utuh dalam bahasa Indonesia.")
-        appendLine("- Dilarang memakai emoji atau singkatan chat.")
-        if (persona.forbiddenWords.isNotBlank()) {
-            appendLine("- Hindari kata-kata berikut: ${persona.forbiddenWords}.")
-        }
-        appendLine("- Wajib balas HANYA dalam format JSON valid dengan skema:")
-        appendLine(
-            """{"persona_id":"${persona.id}","emotion":"neutral|happy|annoyed|surprised|sad|thinking","emotion_intensity":0.0,"gesture":"none|nod|shake_head|tilt_head|wave","reply_text":"...","tts_style":"..."}"""
-        )
-    }
 }

@@ -118,4 +118,7 @@ dependencies {
 
     implementation(libs.koin.android)
     implementation(libs.koin.androidx.compose)
+    implementation(libs.rive.android)
+
+    testImplementation("junit:junit:4.13.2")
 }

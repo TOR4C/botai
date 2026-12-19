@@ -62,7 +62,8 @@ class StageViewModel(
                         path = persona.avatarModelPath,
                         framing = persona.cameraFraming,
                         accentHex = persona.accentColorHex,
-                        personaName = persona.displayName
+                        personaName = persona.displayName,
+                        scale = persona.avatarScale
                     )
                 }
             }
@@ -103,6 +104,35 @@ class StageViewModel(
             sttSource.stopListening()
         } else {
             sttSource.startListening()
+        }
+    }
+
+    fun startListening() {
+        if (!sttSource.isListening.value) sttSource.startListening()
+    }
+
+    fun stopListening() {
+        if (sttSource.isListening.value) sttSource.stopListening()
+    }
+
+    fun previewEmotion(emotion: com.companionai.app.core.model.EmotionType, intensity: Float) {
+        avatarController.setEmotion(emotion, intensity)
+    }
+
+    fun previewGesture(gesture: com.companionai.app.core.model.GestureType) {
+        avatarController.triggerGesture(gesture)
+    }
+
+    fun playTestAudio(uriString: String) {
+        viewModelScope.launch {
+            val res = voiceEngine.playLocalCache(uriString)
+            if (res.isFailure) {
+                repository.logDiagnostic(
+                    source = "RigTest",
+                    message = res.exceptionOrNull()?.message ?: "Gagal memutar audio tes",
+                    isError = true
+                )
+            }
         }
     }
 

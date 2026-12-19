@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -147,9 +148,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = koinViewModel()) {
                             }
                         }
 
-                        if (index > 0) {
-                            IconButton(onClick = { viewModel.moveProviderUp(provider) }) {
-                                Icon(Icons.Rounded.ArrowUpward, contentDescription = "Naikkan Prioritas", tint = InkSecondary)
+                        Row {
+                            if (index > 0) {
+                                IconButton(onClick = { viewModel.moveProviderUp(provider) }) {
+                                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Naikkan Prioritas", tint = InkSecondary)
+                                }
+                            }
+                            if (index < settings.providerOrder.lastIndex) {
+                                IconButton(onClick = { viewModel.moveProviderDown(provider) }) {
+                                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Turunkan Prioritas", tint = InkSecondary)
+                                }
                             }
                         }
                     }
@@ -319,6 +327,43 @@ fun SettingsScreen(viewModel: SettingsViewModel = koinViewModel()) {
                     valueRange = 0.005f..0.12f,
                     colors = SliderDefaults.colors(thumbColor = AccentAmber, activeTrackColor = AccentAmber)
                 )
+
+                Text(
+                    "Cooldown Antrean Respons: ${settings.responseCooldownMs} ms",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Slider(
+                    value = settings.responseCooldownMs.toFloat(),
+                    onValueChange = { viewModel.setCooldownMs(it.toLong()) },
+                    valueRange = 0f..5000f,
+                    colors = SliderDefaults.colors(thumbColor = AccentCyan, activeTrackColor = AccentCyan)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Posisi Subtitle Stage", style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.companionai.app.core.model.SubtitlePosition.entries.forEach { pos ->
+                            val active = settings.subtitlePosition == pos
+                            Surface(
+                                onClick = { viewModel.setSubtitlePosition(pos) },
+                                color = if (active) AccentCyan.copy(alpha = 0.16f) else StudioSurfaceElevated,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, if (active) AccentCyan else StudioBorder)
+                            ) {
+                                Text(
+                                    text = pos.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (active) AccentCyan else InkSecondary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

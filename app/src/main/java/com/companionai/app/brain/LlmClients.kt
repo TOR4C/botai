@@ -14,6 +14,7 @@ import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -71,13 +72,18 @@ class OpenAiCompatibleLlmClient(
 
         val rawBody = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            error("HTTP ${response.status.value}: ${rawBody.take(140)}")
+            val apiError = runCatching {
+                json.parseToJsonElement(rawBody).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
+            error("HTTP ${response.status.value}: ${(apiError ?: rawBody).take(160)}")
         }
 
         val root = json.parseToJsonElement(rawBody).jsonObject
-        val content = root["choices"]?.jsonArray?.firstOrNull()
-            ?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.content
-            ?: error("Respons kosong dari ${provider.displayName}")
+        val messageObj = root["choices"]?.jsonArray?.firstOrNull()
+            ?.jsonObject?.get("message")?.jsonObject
+        val content = messageObj?.get("content")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: messageObj?.get("reasoning")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: error("Respons kosong dari ${provider.displayName} ($modelId)")
         content
     }
 

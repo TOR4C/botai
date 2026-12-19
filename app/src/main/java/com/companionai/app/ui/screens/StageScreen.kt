@@ -27,10 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.CloseFullscreen
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -55,8 +56,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.companionai.app.core.model.AvatarLifecycleState
 import com.companionai.app.core.model.StageBgMode
+import com.companionai.app.core.model.SubtitlePosition
 import com.companionai.app.ui.components.PersonaQuickChip
 import com.companionai.app.ui.components.PersonaStatusBadge
+import com.companionai.app.ui.components.RigTestPanel
 import com.companionai.app.ui.components.SimulatorPanel
 import com.companionai.app.ui.components.SubtitleOverlayCard
 import com.companionai.app.ui.components.VrmStageView
@@ -89,6 +92,7 @@ fun StageScreen(
 
     var inputText by remember { mutableStateOf("") }
     var showSimulator by remember { mutableStateOf(false) }
+    var showRigTest by remember { mutableStateOf(false) }
     var viewerName by remember { mutableStateOf("Budi") }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
@@ -97,8 +101,19 @@ fun StageScreen(
         if (granted) viewModel.toggleListening()
     }
 
+    val testAudioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.playTestAudio(uri.toString())
+    }
+
     val activePersona = stageState.activePersona ?: personas.firstOrNull()
     val accent = parseHexColor(activePersona?.accentColorHex ?: "#2BD4E0")
+    val subtitleAlignment = when (settings.subtitlePosition) {
+        SubtitlePosition.TOP -> Alignment.TopCenter
+        SubtitlePosition.CENTER -> Alignment.Center
+        SubtitlePosition.BOTTOM -> Alignment.BottomCenter
+    }
 
     Column(
         modifier = Modifier
@@ -149,6 +164,27 @@ fun StageScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!cleanStage) {
+                        Surface(
+                            onClick = {
+                                showRigTest = !showRigTest
+                                if (showRigTest) showSimulator = false
+                            },
+                            color = if (showRigTest) AccentCyan.copy(alpha = 0.2f) else StudioSurface.copy(alpha = 0.85f),
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, if (showRigTest) AccentCyan else StudioBorder)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FaceRetouchingNatural,
+                                contentDescription = "Uji Ekspresi",
+                                tint = if (showRigTest) AccentCyan else InkPrimary,
+                                modifier = Modifier
+                                    .padding(7.dp)
+                                    .size(18.dp)
+                            )
+                        }
+                    }
+
                     if (stageState.lifecycleState == AvatarLifecycleState.SPEAKING) {
                         Surface(
                             onClick = viewModel::stopSpeaking,
@@ -185,12 +221,17 @@ fun StageScreen(
                 }
             }
 
-            // Subtitle overlay anchored at bottom of stage
+            // Subtitle overlay positioned per user setting (Top / Center / Bottom)
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(subtitleAlignment)
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .padding(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = if (settings.subtitlePosition == SubtitlePosition.TOP) 58.dp else 12.dp,
+                        bottom = 12.dp
+                    )
             ) {
                 if (isListening && sttPartial.isNotBlank()) {
                     Surface(
@@ -321,14 +362,27 @@ fun StageScreen(
                         )
                     }
 
-                    // Input Bar: Simulator toggle, Text Field, STT Mic, Send
+                    // Collapsible Manual Expression, Gesture & Lip-Sync Test Panel (PRD Fase 1)
+                    AnimatedVisibility(visible = showRigTest) {
+                        RigTestPanel(
+                            currentEmotion = stageState.emotion,
+                            onSetEmotion = { emo, intensity -> viewModel.previewEmotion(emo, intensity) },
+                            onTriggerGesture = { gesture -> viewModel.previewGesture(gesture) },
+                            onPickTestAudio = { testAudioPicker.launch(arrayOf("audio/*")) }
+                        )
+                    }
+
+                    // Input Bar: Simulator toggle, Rig test toggle, Text Field, STT Mic, Send
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            onClick = { showSimulator = !showSimulator },
+                            onClick = {
+                                showSimulator = !showSimulator
+                                if (showSimulator) showRigTest = false
+                            },
                             color = if (showSimulator) AccentAmber.copy(alpha = 0.16f) else StudioSurfaceElevated,
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(
@@ -340,6 +394,28 @@ fun StageScreen(
                                 imageVector = Icons.Rounded.Tune,
                                 contentDescription = "Simulator Event",
                                 tint = if (showSimulator) AccentAmber else InkSecondary,
+                                modifier = Modifier
+                                    .padding(10.dp)
+                                    .size(20.dp)
+                            )
+                        }
+
+                        Surface(
+                            onClick = {
+                                showRigTest = !showRigTest
+                                if (showRigTest) showSimulator = false
+                            },
+                            color = if (showRigTest) AccentCyan.copy(alpha = 0.16f) else StudioSurfaceElevated,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (showRigTest) AccentCyan else StudioBorder
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Face,
+                                contentDescription = "Uji Ekspresi & Gestur",
+                                tint = if (showRigTest) AccentCyan else InkSecondary,
                                 modifier = Modifier
                                     .padding(10.dp)
                                     .size(20.dp)
@@ -369,18 +445,46 @@ fun StageScreen(
                             )
                         )
 
-                        // STT Push-to-Talk / Toggle Mic Button
+                        // STT Push-to-Talk (hold) & Toggle (tap) Mic Button
                         Surface(
-                            onClick = {
-                                val granted = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.RECORD_AUDIO
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (granted) {
-                                    viewModel.toggleListening()
-                                } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
+                            modifier = Modifier.pointerInput(Unit) {
+                                var startedByLongPress = false
+                                detectTapGestures(
+                                    onTap = {
+                                        if (startedByLongPress) {
+                                            startedByLongPress = false
+                                            return@detectTapGestures
+                                        }
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) {
+                                            viewModel.toggleListening()
+                                        } else {
+                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    onLongPress = {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) {
+                                            startedByLongPress = true
+                                            viewModel.startListening()
+                                        } else {
+                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    onPress = {
+                                        val released = tryAwaitRelease()
+                                        if (released && startedByLongPress) {
+                                            startedByLongPress = false
+                                            viewModel.stopListening()
+                                        }
+                                    }
+                                )
                             },
                             color = if (isListening) AccentCrimson.copy(alpha = 0.2f) else StudioSurfaceElevated,
                             shape = RoundedCornerShape(10.dp),
@@ -412,7 +516,7 @@ fun StageScreen(
                             border = BorderStroke(1.dp, if (inputText.isNotBlank()) accent else StudioBorder)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Send,
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
                                 contentDescription = "Kirim",
                                 tint = if (inputText.isNotBlank()) StudioObsidian else InkMuted,
                                 modifier = Modifier

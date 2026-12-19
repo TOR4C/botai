@@ -55,9 +55,9 @@ val appModule = module {
                 json(Json { ignoreUnknownKeys = true; isLenient = true })
             }
             install(HttpTimeout) {
-                requestTimeoutMillis = 8000L
-                connectTimeoutMillis = 5000L
-                socketTimeoutMillis = 8000L
+                requestTimeoutMillis = 15000L
+                connectTimeoutMillis = 6000L
+                socketTimeoutMillis = 15000L
             }
         }
     }
@@ -78,7 +78,7 @@ val appModule = module {
                 httpClient = get(),
                 provider = LlmProviderType.OPENROUTER,
                 endpointUrl = "https://openrouter.ai/api/v1/chat/completions",
-                modelId = "meta-llama/llama-3.3-70b-instruct:free",
+                modelId = "nvidia/nemotron-3.5-lightning:free",
                 extraHeaders = mapOf("HTTP-Referer" to "https://kalastudio.app", "X-Title" to "Kala Studio")
             ),
             OpenAiCompatibleLlmClient(
@@ -94,8 +94,9 @@ val appModule = module {
 
     single { LipSyncAudioProcessor() }
     single { GeminiTtsClient(androidContext(), get()) }
+    single { com.companionai.app.voice.EdgeTtsClient(androidContext()) }
     single { AndroidTtsFallback(androidContext()) }
-    single { HybridVoiceEngine(androidContext(), get(), get(), get()) }
+    single { HybridVoiceEngine(androidContext(), get(), get(), get(), get()) }
     single<VoiceEngine> { get<HybridVoiceEngine>() }
 
     single { ManualTextMessageSource() }

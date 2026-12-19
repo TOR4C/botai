@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.companionai.app.core.model.AppSettings
 import com.companionai.app.core.model.LlmProviderType
 import com.companionai.app.core.model.StageBgMode
+import com.companionai.app.core.model.SubtitlePosition
 import com.companionai.app.core.model.TtsMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -28,6 +29,7 @@ class PreferencesManager(private val context: Context) {
         val LIP_SYNC_THRESHOLD = floatPreferencesKey("lip_sync_threshold")
         val ACTIVE_PERSONA_ID = stringPreferencesKey("active_persona_id")
         val STAGE_BG_MODE = stringPreferencesKey("stage_bg_mode")
+        val SUBTITLE_POSITION = stringPreferencesKey("subtitle_position")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -53,6 +55,10 @@ class PreferencesManager(private val context: Context) {
             StageBgMode.valueOf(prefs[Keys.STAGE_BG_MODE] ?: StageBgMode.DEFAULT.name)
         }.getOrDefault(StageBgMode.DEFAULT)
 
+        val subtitlePos = runCatching {
+            SubtitlePosition.valueOf(prefs[Keys.SUBTITLE_POSITION] ?: SubtitlePosition.BOTTOM.name)
+        }.getOrDefault(SubtitlePosition.BOTTOM)
+
         AppSettings(
             ttsMode = ttsMode,
             providerOrder = order,
@@ -62,7 +68,8 @@ class PreferencesManager(private val context: Context) {
             lipSyncGain = prefs[Keys.LIP_SYNC_GAIN] ?: 1.6f,
             lipSyncThreshold = prefs[Keys.LIP_SYNC_THRESHOLD] ?: 0.03f,
             activePersonaId = prefs[Keys.ACTIVE_PERSONA_ID] ?: "rina_jutek",
-            stageBgMode = bgMode
+            stageBgMode = bgMode,
+            subtitlePosition = subtitlePos
         )
     }
 
@@ -90,7 +97,10 @@ class PreferencesManager(private val context: Context) {
                 activePersonaId = prefs[Keys.ACTIVE_PERSONA_ID] ?: "rina_jutek",
                 stageBgMode = runCatching {
                     StageBgMode.valueOf(prefs[Keys.STAGE_BG_MODE] ?: StageBgMode.DEFAULT.name)
-                }.getOrDefault(StageBgMode.DEFAULT)
+                }.getOrDefault(StageBgMode.DEFAULT),
+                subtitlePosition = runCatching {
+                    SubtitlePosition.valueOf(prefs[Keys.SUBTITLE_POSITION] ?: SubtitlePosition.BOTTOM.name)
+                }.getOrDefault(SubtitlePosition.BOTTOM)
             )
             val next = transform(current)
             prefs[Keys.TTS_MODE] = next.ttsMode.name
@@ -102,6 +112,7 @@ class PreferencesManager(private val context: Context) {
             prefs[Keys.LIP_SYNC_THRESHOLD] = next.lipSyncThreshold
             prefs[Keys.ACTIVE_PERSONA_ID] = next.activePersonaId
             prefs[Keys.STAGE_BG_MODE] = next.stageBgMode.name
+            prefs[Keys.SUBTITLE_POSITION] = next.subtitlePosition.name
         }
     }
 }

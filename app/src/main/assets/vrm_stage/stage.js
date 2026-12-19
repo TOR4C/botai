@@ -13,6 +13,7 @@
     bgHex: "#0B0E14",
     accentColor: "#2BD4E0",
     framing: "upper_body",
+    avatarScale: 1.0,
     personaName: "Rina",
     modelPath: "models/default_procedural",
 
@@ -150,7 +151,7 @@
 
   function drawAvatar(w, h, dt) {
     const cx = w * 0.5;
-    const scaleFactor = state.framing === "close_up" ? 1.18 : 0.96;
+    const scaleFactor = (state.framing === "close_up" ? 1.18 : 0.96) * Math.max(0.65, Math.min(1.45, state.avatarScale || 1.0));
     const baseUnit = Math.min(w, h * 0.85) * 0.42 * scaleFactor;
     const breath = Math.sin(state.time * 1.9) * (baseUnit * 0.018);
     const swayX = Math.sin(state.time * 0.85) * (baseUnit * 0.024);
@@ -494,11 +495,12 @@
   }
 
   window.CompanionStage = {
-    loadModel: function (path, framing, accentHex, personaName) {
+    loadModel: function (path, framing, accentHex, personaName, scale) {
       state.modelPath = path || "models/default_procedural";
       state.framing = framing || "upper_body";
       if (accentHex) state.accentColor = accentHex;
       if (personaName) state.personaName = personaName;
+      if (typeof scale === "number" && !isNaN(scale)) state.avatarScale = scale;
       const isVrm = state.modelPath.toLowerCase().endsWith(".vrm");
       badge.textContent = isVrm
         ? "VRM IMPORTED: " + state.personaName.toUpperCase()

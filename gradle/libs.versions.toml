@@ -15,6 +15,7 @@ ktor = "2.3.12"
 media3 = "1.5.0"
 webkit = "1.12.1"
 koin = "4.0.0"
+rive = "9.11.4"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -52,6 +53,7 @@ ktor-serialization-kotlinx-json = { group = "io.ktor", name = "ktor-serializatio
 
 koin-android = { group = "io.insert-koin", name = "koin-android", version.ref = "koin" }
 koin-androidx-compose = { group = "io.insert-koin", name = "koin-androidx-compose", version.ref = "koin" }
+rive-android = { group = "app.rive", name = "rive-android", version.ref = "rive" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

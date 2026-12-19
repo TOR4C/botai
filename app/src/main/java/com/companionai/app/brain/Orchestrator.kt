@@ -189,22 +189,51 @@ class Orchestrator(
             }
         }
 
-        // Build shared memory context (last 8 turns)
+        // Build shared memory context (last 8 turns, excluding duplicate current message)
         val recentHistory = repository.getSharedMemoryWindow(8)
-        val contextText = recentHistory.joinToString("\n") { turn ->
-            if (turn.isUser) {
-                "[Penonton ${turn.senderName}]: ${turn.content}"
-            } else {
-                "[${turn.personaName ?: "AI"}]: ${turn.content}"
-            }
-        }
+        val contextText = PersonaPromptBuilder.formatMemoryWindow(
+            recentHistory = recentHistory,
+            currentMessageContent = message.content,
+            currentSenderName = message.senderName
+        )
+        val otherPersonas = allPersonas.filter { it.id != routedPersona.id }
+        val enrichedInput = PersonaPromptBuilder.buildUserInput(message, routedPersona)
 
         val outcome = router.route(
             persona = routedPersona,
             providerOrder = settings.providerOrder,
             conversationContext = contextText,
-            userMessage = "[${message.senderName}]: ${message.content}"
+            userMessage = enrichedInput,
+            otherPersonas = otherPersonas
         )
+
+        if (outcome.usedProvider == null) {
+            val emergency = repository.getRandomCache(routedPersona.id, "EMERGENCY")
+            if (emergency != null && (emergency.filePath.startsWith("content://") || File(emergency.filePath).exists())) {
+                val emEmotion = EmotionType.fromRaw(emergency.emotion).let {
+                    if (it == EmotionType.NEUTRAL) EmotionType.SURPRISED else it
+                }
+                _state.value = _state.value.copy(
+                    lifecycleState = AvatarLifecycleState.SPEAKING,
+                    subtitle = emergency.transcript,
+                    emotion = emEmotion,
+                    emotionIntensity = 0.75f,
+                    lastGesture = GestureType.TILT_HEAD,
+                    lastProviderLabel = "Cache Darurat"
+                )
+                repository.appendMessage(
+                    senderName = routedPersona.displayName,
+                    content = emergency.transcript,
+                    isUser = false,
+                    personaId = routedPersona.id,
+                    personaName = routedPersona.displayName,
+                    emotion = emEmotion
+                )
+                voiceEngine.playLocalCache(emergency.filePath)
+                scheduleIdleDecay()
+                return
+            }
+        }
 
         val response = outcome.response
         val emotion = EmotionType.fromRaw(response.emotion)
@@ -242,6 +271,11 @@ class Orchestrator(
                 message = speakResult.exceptionOrNull()?.message ?: "TTS gagal",
                 isError = true
             )
+            // Last-resort emergency audio cache if TTS also fails
+            val emergency = repository.getRandomCache(routedPersona.id, "EMERGENCY")
+            if (emergency != null) {
+                voiceEngine.playLocalCache(emergency.filePath)
+            }
         }
         scheduleIdleDecay()
     }

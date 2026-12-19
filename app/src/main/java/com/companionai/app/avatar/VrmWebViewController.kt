@@ -17,11 +17,12 @@ import com.companionai.app.core.model.GestureType
 import com.companionai.app.core.model.StageBgMode
 import com.companionai.app.core.model.VisemeWeights
 
-class VrmWebViewController(context: Context) : AvatarController {
+class VrmWebViewController(private val context: Context) : AvatarController {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val assetLoader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+        .addPathHandler("/files/", WebViewAssetLoader.InternalStoragePathHandler(context, context.filesDir))
         .build()
 
     private var webView: WebView? = null
@@ -80,12 +81,30 @@ class VrmWebViewController(context: Context) : AvatarController {
         }
     }
 
-    fun loadModelWithStyle(path: String, framing: String, accentHex: String, personaName: String) {
-        val safePath = escapeJs(path)
+    fun loadModelWithStyle(
+        path: String,
+        framing: String,
+        accentHex: String,
+        personaName: String,
+        scale: Float = 1.0f
+    ) {
+        val resolvedPath = toWebViewAssetUrl(path)
+        val safePath = escapeJs(resolvedPath)
         val safeFraming = escapeJs(framing)
         val safeAccent = escapeJs(accentHex)
         val safeName = escapeJs(personaName)
-        evalJs("window.CompanionStage && window.CompanionStage.loadModel('$safePath','$safeFraming','$safeAccent','$safeName');")
+        val safeScale = scale.coerceIn(0.65f, 1.45f)
+        evalJs("window.CompanionStage && window.CompanionStage.loadModel('$safePath','$safeFraming','$safeAccent','$safeName',$safeScale);")
+    }
+
+    private fun toWebViewAssetUrl(rawPath: String): String {
+        val filesRoot = context.filesDir.absolutePath.trimEnd('/') + "/"
+        return if (rawPath.startsWith(filesRoot)) {
+            val relative = rawPath.removePrefix(filesRoot)
+            "https://appassets.androidplatform.net/files/$relative"
+        } else {
+            rawPath
+        }
     }
 
     override suspend fun loadModel(path: String, framing: String) {

@@ -34,7 +34,8 @@ class HybridVoiceEngine(
     private val context: Context,
     private val geminiTtsClient: GeminiTtsClient,
     private val androidTtsFallback: AndroidTtsFallback,
-    val lipSyncProcessor: LipSyncAudioProcessor
+    val lipSyncProcessor: LipSyncAudioProcessor,
+    private val edgeTtsClient: EdgeTtsClient? = null
 ) : VoiceEngine {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -96,8 +97,7 @@ class HybridVoiceEngine(
             }
 
             TtsMode.FALLBACK_ONLY -> {
-                androidTtsFallback.synthesizeToFile(text, persona.fallbackPitch, persona.fallbackSpeed)
-                    .getOrThrow()
+                synthesizeFallback(text, persona)
             }
 
             TtsMode.HYBRID_AUTO -> {
@@ -112,8 +112,7 @@ class HybridVoiceEngine(
                     Result.failure(IllegalStateException("Gemini key kosong"))
                 }
                 geminiAttempt.getOrElse {
-                    androidTtsFallback.synthesizeToFile(text, persona.fallbackPitch, persona.fallbackSpeed)
-                        .getOrThrow()
+                    synthesizeFallback(text, persona)
                 }
             }
         }
@@ -127,13 +126,38 @@ class HybridVoiceEngine(
         }
     }
 
-    override suspend fun playLocalCache(filePath: String): Result<Unit> = runCatching {
-        val file = File(filePath)
-        require(file.exists()) { "File audio cache tidak ditemukan: $filePath" }
-        playFile(file)
+    private suspend fun synthesizeFallback(text: String, persona: PersonaEntity): File {
+        val edgeAttempt = edgeTtsClient?.let { edge ->
+            runCatching {
+                edge.synthesizeToMp3(
+                    text = text,
+                    voiceId = persona.ttsVoiceId,
+                    pitch = persona.fallbackPitch,
+                    speechRate = persona.fallbackSpeed
+                ).getOrThrow()
+            }
+        }
+        if (edgeAttempt != null && edgeAttempt.isSuccess) {
+            return edgeAttempt.getOrThrow()
+        }
+        return androidTtsFallback.synthesizeToFile(text, persona.fallbackPitch, persona.fallbackSpeed)
+            .getOrThrow()
     }
 
-    private suspend fun playFile(file: File) {
+    override suspend fun playLocalCache(filePath: String): Result<Unit> = runCatching {
+        val uri = if (filePath.startsWith("content://") || filePath.startsWith("file://")) {
+            Uri.parse(filePath)
+        } else {
+            val file = File(filePath)
+            require(file.exists()) { "File audio cache tidak ditemukan: $filePath" }
+            Uri.fromFile(file)
+        }
+        playUri(uri)
+    }
+
+    private suspend fun playFile(file: File) = playUri(Uri.fromFile(file))
+
+    private suspend fun playUri(uri: Uri) {
         val finished = CompletableDeferred<Unit>()
         withContext(Dispatchers.Main) {
             val player = getOrCreatePlayer()
@@ -153,7 +177,7 @@ class HybridVoiceEngine(
                 }
             }
             player.addListener(listener)
-            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+            player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
             _isSpeaking.value = true
             player.play()

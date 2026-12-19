@@ -17,11 +17,11 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
-# Keep Ktor / OkHttp
--dontwarn org.slf4j.**
+# Keep Ktor / OkHttp / SLF4J
 -dontwarn io.ktor.**
 -dontwarn okhttp3.**
 -dontwarn okio.**
+-dontwarn org.slf4j.**
 -keep class io.ktor.** { *; }
 
 # Keep Koin
@@ -29,3 +29,7 @@
 
 # Keep Media3
 -dontwarn androidx.media3.**
+
+# Keep Rive native runtime
+-keep class app.rive.** { *; }
+-dontwarn app.rive.**

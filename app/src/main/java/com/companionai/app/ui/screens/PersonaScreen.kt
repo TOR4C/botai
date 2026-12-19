@@ -24,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -232,16 +232,24 @@ private fun PersonaEditorView(
     onAddCache: (trigger: String, transcript: String, path: String) -> Unit,
     onDeleteCache: (AudioCacheEntity) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
     var displayName by remember(initial.id) { mutableStateOf(initial.displayName) }
     var roleLabel by remember(initial.id) { mutableStateOf(initial.roleLabel) }
     var systemPrompt by remember(initial.id) { mutableStateOf(initial.systemPrompt) }
+    var forbiddenWords by remember(initial.id) { mutableStateOf(initial.forbiddenWords) }
+    var maxSentences by remember(initial.id) { mutableStateOf(initial.maxSentences) }
     var ttsVoiceId by remember(initial.id) { mutableStateOf(initial.ttsVoiceId) }
     var speechStyle by remember(initial.id) { mutableStateOf(initial.defaultSpeechStyle) }
     var pitch by remember(initial.id) { mutableFloatStateOf(initial.fallbackPitch) }
     var speed by remember(initial.id) { mutableFloatStateOf(initial.fallbackSpeed) }
+    var avatarScale by remember(initial.id) { mutableFloatStateOf(initial.avatarScale) }
+    var accentColorHex by remember(initial.id) { mutableStateOf(initial.accentColorHex) }
     var modelPath by remember(initial.id) { mutableStateOf(initial.avatarModelPath) }
     var framing by remember(initial.id) { mutableStateOf(initial.cameraFraming) }
     var engine by remember(initial.id) { mutableStateOf(initial.avatarEngine) }
+    var importStatus by remember { mutableStateOf<String?>(null) }
 
     var cacheTranscript by remember { mutableStateOf("") }
     var cacheTrigger by remember { mutableStateOf("GIFT") }
@@ -249,15 +257,36 @@ private fun PersonaEditorView(
     val modelPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) modelPath = uri.toString()
+        if (uri != null) {
+            importStatus = "Menyalin model ke penyimpanan lokal..."
+            scope.launch {
+                val res = com.companionai.app.data.local.LocalFileImporter.importModelFile(context, uri)
+                if (res.isSuccess) {
+                    modelPath = res.getOrThrow()
+                    importStatus = "Model tersimpan permanen."
+                } else {
+                    importStatus = "Gagal impor: ${res.exceptionOrNull()?.message}"
+                }
+            }
+        }
     }
 
     val audioPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            onAddCache(cacheTrigger, cacheTranscript, uri.toString())
-            cacheTranscript = ""
+            val savedTranscript = cacheTranscript
+            importStatus = "Menyalin audio cache..."
+            scope.launch {
+                val res = com.companionai.app.data.local.LocalFileImporter.importAudioFile(context, uri)
+                if (res.isSuccess) {
+                    onAddCache(cacheTrigger, savedTranscript, res.getOrThrow())
+                    cacheTranscript = ""
+                    importStatus = "Klip audio cache tersimpan."
+                } else {
+                    importStatus = "Gagal impor audio: ${res.exceptionOrNull()?.message}"
+                }
+            }
         }
     }
 
@@ -285,7 +314,7 @@ private fun PersonaEditorView(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali", tint = InkPrimary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = InkPrimary)
                 }
                 Text("Edit Persona", style = MaterialTheme.typography.headlineSmall)
             }
@@ -323,6 +352,63 @@ private fun PersonaEditorView(
             shape = RoundedCornerShape(10.dp),
             colors = fieldColors
         )
+
+        OutlinedTextField(
+            value = forbiddenWords,
+            onValueChange = { forbiddenWords = it },
+            label = { Text("Larangan Kata (pisahkan dengan koma)") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            colors = fieldColors
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Batas Kalimat Jawaban", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1, 2, 3, 4).forEach { count ->
+                    val active = maxSentences == count
+                    Surface(
+                        onClick = { maxSentences = count },
+                        color = if (active) AccentCyan.copy(alpha = 0.16f) else StudioSurfaceElevated,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, if (active) AccentCyan else StudioBorder)
+                    ) {
+                        Text(
+                            text = "$count",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) AccentCyan else InkSecondary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Warna Aksen Studio", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("#2BD4E0", "#F5A524", "#EF476F", "#2EC4B6", "#9D7BFF").forEach { hex ->
+                    val swatch = parseHexColor(hex)
+                    val selected = accentColorHex.equals(hex, ignoreCase = true)
+                    Surface(
+                        onClick = { accentColorHex = hex },
+                        color = swatch,
+                        shape = CircleShape,
+                        border = BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) InkPrimary else StudioBorder),
+                        modifier = Modifier.size(26.dp)
+                    ) {}
+                }
+            }
+        }
 
         OutlinedTextField(
             value = ttsVoiceId,
@@ -420,11 +506,28 @@ private fun PersonaEditorView(
                     }
                 }
                 Text(
+                    "Skala Tampilan Avatar: ${String.format("%.2fx", avatarScale)}",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Slider(
+                    value = avatarScale,
+                    onValueChange = { avatarScale = it },
+                    valueRange = 0.70f..1.35f,
+                    colors = SliderDefaults.colors(thumbColor = AccentCyan, activeTrackColor = AccentCyan)
+                )
+                Text(
                     text = "File: $modelPath",
                     style = MaterialTheme.typography.bodySmall,
                     color = InkMuted,
                     maxLines = 1
                 )
+                if (!importStatus.isNullOrBlank()) {
+                    Text(
+                        text = importStatus!!,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AccentEmerald
+                    )
+                }
                 OutlinedButton(
                     onClick = { modelPicker.launch(arrayOf("*/*")) },
                     shape = RoundedCornerShape(10.dp),
@@ -509,10 +612,14 @@ private fun PersonaEditorView(
                         displayName = displayName.trim().ifBlank { initial.displayName },
                         roleLabel = roleLabel.trim().ifBlank { "Host" },
                         systemPrompt = systemPrompt.trim(),
+                        forbiddenWords = forbiddenWords.trim(),
+                        maxSentences = maxSentences,
                         ttsVoiceId = ttsVoiceId.trim().ifBlank { "Kore" },
                         defaultSpeechStyle = speechStyle.trim(),
                         fallbackPitch = pitch,
                         fallbackSpeed = speed,
+                        avatarScale = avatarScale,
+                        accentColorHex = accentColorHex,
                         avatarModelPath = modelPath,
                         cameraFraming = framing,
                         avatarEngine = engine

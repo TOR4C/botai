@@ -124,6 +124,12 @@ data class AudioFrameMetrics(
     val visemes: VisemeWeights
 )
 
+enum class SubtitlePosition(val label: String) {
+    TOP("Atas"),
+    CENTER("Tengah"),
+    BOTTOM("Bawah")
+}
+
 data class AppSettings(
     val ttsMode: TtsMode = TtsMode.HYBRID_AUTO,
     val providerOrder: List<LlmProviderType> = listOf(
@@ -138,7 +144,8 @@ data class AppSettings(
     val lipSyncGain: Float = 1.6f,
     val lipSyncThreshold: Float = 0.03f,
     val activePersonaId: String = "rina_jutek",
-    val stageBgMode: StageBgMode = StageBgMode.DEFAULT
+    val stageBgMode: StageBgMode = StageBgMode.DEFAULT,
+    val subtitlePosition: SubtitlePosition = SubtitlePosition.BOTTOM
 )
 
 data class ChatTurn(

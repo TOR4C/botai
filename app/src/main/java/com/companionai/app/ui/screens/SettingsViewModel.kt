@@ -85,6 +85,18 @@ class SettingsViewModel(
         }
     }
 
+    fun setCooldownMs(cooldownMs: Long) {
+        viewModelScope.launch {
+            preferencesManager.updateSettings { it.copy(responseCooldownMs = cooldownMs.coerceIn(0L, 5000L)) }
+        }
+    }
+
+    fun setSubtitlePosition(position: com.companionai.app.core.model.SubtitlePosition) {
+        viewModelScope.launch {
+            preferencesManager.updateSettings { it.copy(subtitlePosition = position) }
+        }
+    }
+
     fun moveProviderUp(provider: LlmProviderType) {
         viewModelScope.launch {
             preferencesManager.updateSettings { cfg ->
@@ -93,6 +105,21 @@ class SettingsViewModel(
                 if (idx > 0) {
                     val tmp = list[idx - 1]
                     list[idx - 1] = list[idx]
+                    list[idx] = tmp
+                }
+                cfg.copy(providerOrder = list)
+            }
+        }
+    }
+
+    fun moveProviderDown(provider: LlmProviderType) {
+        viewModelScope.launch {
+            preferencesManager.updateSettings { cfg ->
+                val list = cfg.providerOrder.toMutableList()
+                val idx = list.indexOf(provider)
+                if (idx >= 0 && idx < list.lastIndex) {
+                    val tmp = list[idx + 1]
+                    list[idx + 1] = list[idx]
                     list[idx] = tmp
                 }
                 cfg.copy(providerOrder = list)
