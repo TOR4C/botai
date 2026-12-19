@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kala Studio</string>
+    <string name="stage_tab">Stage</string>
+    <string name="personas_tab">Persona</string>
+    <string name="settings_tab">Setelan</string>
+</resources>
