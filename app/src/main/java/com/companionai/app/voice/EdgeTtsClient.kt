@@ -12,6 +12,7 @@ import okio.ByteString
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -47,13 +48,15 @@ class EdgeTtsClient(
         val pitchAttr = if (pitchHz >= 0) "+${pitchHz}Hz" else "${pitchHz}Hz"
 
         val requestId = UUID.randomUUID().toString().replace("-", "")
+        val connectionId = UUID.randomUUID().toString().replace("-", "")
         val done = CompletableDeferred<ByteArray>()
         val audioStream = ByteArrayOutputStream()
 
+        val url = "$wsUrl&ConnectionId=$connectionId&Sec-MS-GEC=${createSecMsGec()}&Sec-MS-GEC-Version=1-130.0.2849.68"
         val request = Request.Builder()
-            .url(wsUrl)
+            .url(url)
             .header("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
             .build()
 
         val ws = client.newWebSocket(request, object : WebSocketListener() {
@@ -130,6 +133,14 @@ class EdgeTtsClient(
     }
 
     private fun resolveEdgeVoice(voiceHint: String): String = Companion.resolveEdgeVoice(voiceHint)
+
+    private fun createSecMsGec(): String {
+        val windowsEpochSeconds = System.currentTimeMillis() / 1000L + 11_644_473_600L
+        val roundedTicks = (windowsEpochSeconds / 300L) * 300L * 10_000_000L
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest("$roundedTicks$trustedToken".toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02X".format(it) }
+    }
 
     private fun escapeXml(input: String): String =
         input

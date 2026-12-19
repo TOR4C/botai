@@ -82,7 +82,6 @@ class OpenAiCompatibleLlmClient(
         val messageObj = root["choices"]?.jsonArray?.firstOrNull()
             ?.jsonObject?.get("message")?.jsonObject
         val content = messageObj?.get("content")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-            ?: messageObj?.get("reasoning")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
             ?: error("Respons kosong dari ${provider.displayName} ($modelId)")
         content
     }
@@ -159,9 +158,16 @@ class GeminiLlmClient(
         }
 
         val root = json.parseToJsonElement(rawBody).jsonObject
-        val text = root["candidates"]?.jsonArray?.firstOrNull()
-            ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray?.firstOrNull()
-            ?.jsonObject?.get("text")?.jsonPrimitive?.content
+        val parts = root["candidates"]?.jsonArray?.firstOrNull()
+            ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray
+        val text = parts?.firstNotNullOfOrNull { part ->
+            val partObject = part.jsonObject
+            if (partObject["thought"]?.jsonPrimitive?.content == "true") {
+                null
+            } else {
+                partObject["text"]?.jsonPrimitive?.contentOrNull
+            }
+        }
             ?: error("Respons kosong dari Gemini")
         text
     }

@@ -2,6 +2,7 @@ package com.companionai.app
 
 import com.companionai.app.brain.JsonSanitizer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,5 +61,25 @@ class JsonSanitizerTest {
         assertEquals("rina_jutek", result.personaId)
         assertEquals("neutral", result.emotion)
         assertTrue(result.replyText.isNotBlank())
+    }
+
+    @Test
+    fun removesThinkingBlocksBeforeReturningPlainText() {
+        val result = JsonSanitizer.parseOrFallback(
+            "<think>Analyzing the request step by step.</think> Halo, apa kabar?",
+            "rina_jutek"
+        )
+
+        assertEquals("Halo, apa kabar?", result.replyText)
+        assertFalse(result.replyText.contains("Analyzing"))
+    }
+
+    @Test
+    fun removesThinkingBlocksEmbeddedInReplyJson() {
+        val raw = """{"reply_text":"<think>private reasoning</think>Halo!","tts_style":"santai"}"""
+
+        val result = JsonSanitizer.parseOrFallback(raw, "rina_jutek")
+
+        assertEquals("Halo!", result.replyText)
     }
 }
